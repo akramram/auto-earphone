@@ -1,18 +1,110 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="in">
     <string name="app_name">AutoEarphone</string>
-    <string name="diagnostics">Diagnostics</string>
-    <string name="calls_note">Sends media, navigation, assistant and notification sound to your Bluetooth earphone. Phone calls are NOT handled. Turn this on before Android Auto connects.</string>
-    <string name="route_switch">Route audio to earphone</string>
-    <string name="earphone_chosen">Earphone: %1$s …%2$s</string>
-    <string name="earphone_none">Earphone: none chosen</string>
-    <string name="device_active">%1$s …%2$s (active)</string>
-    <string name="device_inactive">%1$s …%2$s</string>
-    <string name="no_earphone">No Bluetooth audio device connected</string>
-    <string name="earphone_missing">Your earphone is not chosen or not connected.</string>
-    <string name="grant_shizuku">Grant Shizuku permission</string>
-    <string name="stop">Stop</string>
-    <string name="refresh">Take snapshot</string>
-    <string name="export">Export log</string>
-    <string name="channel">Routing</string>
+    <string name="tile_label">Earphone</string>
+    <string name="channel">Status pengalihan</string>
+
+    <string name="route_switch">Alihkan suara ke earphone</string>
+    <string name="on">Nyala</string>
+    <string name="off">Mati</string>
+    <string name="turn_off">Matikan</string>
+
+    <string name="off_title">Siap dinyalakan</string>
+    <string name="off_detail">Nyalakan sebelum Android Auto tersambung.</string>
+    <string name="no_bluetooth_title">Izin Bluetooth belum ada</string>
+    <string name="no_bluetooth_detail">Tanpa izin ini earphone tidak terlihat.</string>
+    <string name="shizuku_missing_title">Shizuku belum terpasang</string>
+    <string name="shizuku_missing_detail">Aplikasi ini butuh Shizuku untuk mengalihkan suara.</string>
+    <string name="shizuku_stopped_title">Shizuku belum berjalan</string>
+    <string name="shizuku_stopped_detail">Buka Shizuku, lalu mulai lewat proses debug nirkabel.</string>
+    <string name="shizuku_denied_title">Shizuku belum diizinkan</string>
+    <string name="shizuku_denied_detail">Izinkan AutoEarphone memakai Shizuku.</string>
+    <string name="bluetooth_off_title">Bluetooth mati</string>
+    <string name="bluetooth_off_detail">Nyalakan Bluetooth agar earphone bisa tersambung.</string>
+    <string name="no_choice_title">Pilih earphone</string>
+    <string name="no_choice_detail">Pilih di daftar bawah. Jangan pilih mobil.</string>
+    <string name="no_device_detail">Belum ada yang tersambung. Sambungkan earphone dulu.</string>
+    <string name="not_connected_title">%1$s belum tersambung</string>
+    <string name="not_connected_detail">Keluarkan dari wadahnya atau sambungkan lewat Bluetooth.</string>
+    <string name="lost_title">%1$s terputus</string>
+    <string name="lost_detail">Media dijeda. Suara kembali sendiri saat tersambung lagi.</string>
+    <string name="switching_title">Menyambungkan…</string>
+    <string name="switching_detail">Memindahkan suara ke %1$s.</string>
+    <string name="routing_title">Suara ke %1$s</string>
+    <string name="routing_detail">Media, navigasi, asisten, dan notifikasi.</string>
+    <string name="left_alone_title">%1$s tidak dipakai</string>
+    <string name="left_alone_detail">Suara sedang di speaker HP, jadi dibiarkan.</string>
+    <string name="after_auto_title">Sambungkan ulang Android Auto</string>
+    <string name="after_auto_detail">Suara mungkin masih ke mobil. Putuskan mobil di Bluetooth lalu sambungkan lagi. Biarkan ini tetap nyala.</string>
+    <string name="gave_up_title">Mobil terus mengambil suara</string>
+    <string name="gave_up_detail">Sudah 5 kali dicoba. Matikan Audio media untuk mobil, atau matikan lalu nyalakan lagi di sini.</string>
+    <string name="router_stopped_title">Pengalihan berhenti</string>
+    <string name="router_stopped_detail">Proses Shizuku terputus.</string>
+    <string name="failed_title">Gagal mengalihkan</string>
+    <string name="failed_detail">Coba lagi. Rinciannya ada di Diagnostik.</string>
+
+    <string name="fix_allow_bluetooth">Izinkan Bluetooth</string>
+    <string name="fix_get_shizuku">Unduh Shizuku</string>
+    <string name="fix_open_shizuku">Buka Shizuku</string>
+    <string name="fix_grant_shizuku">Beri izin</string>
+    <string name="fix_bluetooth_settings">Buka Bluetooth</string>
+    <string name="fix_retry">Coba lagi</string>
+
+    <string name="earphone">Earphone</string>
+    <string name="other_devices">Perangkat lain yang tersambung</string>
+    <string name="device_active">Sedang dipakai · …%1$s</string>
+    <string name="device_connected">Tersambung · …%1$s</string>
+    <string name="device_missing">Tidak tersambung · …%1$s</string>
+    <string name="device_car">Mungkin mobil · …%1$s</string>
+    <string name="no_earphone">Tidak ada perangkat audio Bluetooth.</string>
+    <string name="pick">Pilih</string>
+    <string name="pick_description">Pilih %1$s sebagai earphone</string>
+
+    <string name="device_car_sure">Mobil · …%1$s</string>
+    <string name="mark_car">Tandai sebagai mobil</string>
+    <string name="mark_not_car">Bukan mobil</string>
+
+    <string name="readiness">Kesiapan</string>
+    <string name="open_setting">buka pengaturan</string>
+    <string name="item_shizuku">Shizuku</string>
+    <string name="item_debugging">Debug nirkabel</string>
+    <string name="item_bluetooth">Bluetooth</string>
+    <string name="item_car">Mobil</string>
+    <string name="item_auto">Android Auto</string>
+    <string name="item_permissions">Izin aplikasi</string>
+    <string name="note_ready">Siap</string>
+    <string name="note_shizuku_missing">Belum terpasang</string>
+    <string name="note_shizuku_stopped">Belum berjalan</string>
+    <string name="note_shizuku_denied">Berjalan, belum diizinkan</string>
+    <string name="note_debug_not_needed">Mati. Tidak apa-apa, hanya perlu untuk memulai Shizuku setelah HP dinyalakan ulang.</string>
+    <string name="note_debug_needed">Mati. Nyalakan untuk memulai Shizuku.</string>
+    <string name="note_developer_off">Opsi developer mati. Ketuk Nomor build 7 kali.</string>
+    <string name="note_unknown">Tidak diketahui</string>
+    <string name="note_earphone_none">Belum dipilih</string>
+    <string name="note_away">Tidak tersambung</string>
+    <string name="note_connected">Tersambung</string>
+    <string name="note_active">Sedang dipakai</string>
+    <string name="note_car_unknown">Belum dikenali. Tandai di daftar Earphone.</string>
+    <string name="note_car_holds">memegang suara musik</string>
+    <string name="note_car_idle">tidak memegang suara musik</string>
+    <string name="note_auto_off">Tidak aktif</string>
+    <string name="note_auto_first">Tersambung. Rute dipasang lebih dulu.</string>
+    <string name="note_auto_late">Tersambung lebih dulu dari rute. Sambungkan ulang.</string>
+    <string name="note_permissions_ok">Diizinkan</string>
+    <string name="note_permission_nearby">Perangkat di sekitar belum diizinkan</string>
+    <string name="note_permission_notifications">Notifikasi belum diizinkan</string>
+    <string name="note_named">%1$s · %2$s</string>
+    <string name="note_named_guess">%1$s (dugaan) · %2$s</string>
+
+    <string name="car_title">Ini mobil Anda?</string>
+    <string name="car_text">%1$s memegang suara saat Android Auto tersambung. Kalau ini mobil, suara tidak akan pindah ke earphone.</string>
+    <string name="car_cancel">Batal</string>
+    <string name="car_use">Ini earphone saya</string>
+
+    <string name="calls_title">Telepon</string>
+    <string name="calls_note">Telepon kemungkinan pindah ke earphone. Agar tetap di mobil: buka Bluetooth, pilih mobil, matikan Audio media.</string>
+
+    <string name="diagnostics">Diagnostik</string>
+    <string name="refresh">Ambil snapshot</string>
+    <string name="export">Ekspor log</string>
 </resources>

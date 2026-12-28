@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -61,9 +62,21 @@ class RoutingService : Service() {
                 ACTION_HFP_ACTIVE -> log("HFP (call) active device: $who")
                 else -> log("A2DP connection state of $who: ${intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)}")
             }
+            if (intent.action == ACTION_A2DP_ACTIVE) {
+                val choice = selected(context)
+                if (device != null && choice != null && device.address != choice.address) takers += device.address
+                noteCar()
+            }
             apply()
         }
     }
+    private val car = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = noteCar()
+    }
+
+    /** A2DP devices that took the audio from the chosen earphone while we ran; see [noteCar]. */
+    private val takers = mutableSetOf<String>()
+
     private val binderReceived = Shizuku.OnBinderReceivedListener { log("Shizuku connected"); apply() }
     private val binderDead = Shizuku.OnBinderDeadListener {
         log("Shizuku died")
@@ -93,7 +106,7 @@ class RoutingService : Service() {
             log("router process disconnected")
             routed = null
             activating = false
-            publish("Routing lost: the router process stopped. Toggle off and on.")
+            publish(Phase.RouterStopped)
         }
         Shizuku.addBinderReceivedListener(binderReceived)
         Shizuku.addBinderDeadListener(binderDead)
@@ -109,6 +122,7 @@ class RoutingService : Service() {
             registerReceiver(bluetooth, filter)
         }
         a2dp = A2dp(this) { apply() }
+        registerReceiver(car, IntentFilter(ACTION_CAR_CONNECTION), if (Build.VERSION.SDK_INT >= 33) RECEIVER_EXPORTED else 0)
         Shizu.main.postDelayed(periodic, SNAPSHOT_MS)
     }
 
@@ -118,8 +132,10 @@ class RoutingService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        startForeground(NOTIFICATION_ID, notification("Starting"), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         running = true
+        startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        publish(Phase.Starting)
+        noteCar()
         log("routing switched on, earphone: ${selected(this)?.redacted() ?: "none chosen"}")
         unroute() // the user may have picked another device
         onEarphone = false
@@ -137,12 +153,13 @@ class RoutingService : Service() {
         Shizuku.removeBinderDeadListener(binderDead)
         audio.unregisterAudioDeviceCallback(devices)
         unregisterReceiver(bluetooth)
+        unregisterReceiver(car)
         a2dp.close()
         for (task in listOf(periodic, remoteSubmixSnapshot, activation, recheck, forgetEarphone)) Shizu.main.removeCallbacks(task)
         unroute()
         Shizu.io.execute { Shizu.main.post { if (!running) Shizu.release() } }
         log("routing switched off")
-        publish("Off")
+        publish(Phase.Idle)
     }
 
     private fun onDevices(what: String, changed: Array<out AudioDeviceInfo>) {
@@ -164,11 +181,11 @@ class RoutingService : Service() {
             Step.OFF -> Unit
             Step.NEED_SHIZUKU -> {
                 routed = null
-                publish("Not routing: ${Shizu.describe()}")
+                publish(Phase.NeedShizuku)
             }
             Step.NEED_DEVICE -> {
                 if (choice != null && !a2dp.ready) {
-                    publish("Waiting for Bluetooth…")
+                    publish(Phase.WaitingBluetooth)
                     return
                 }
                 val lost = onEarphone
@@ -184,9 +201,10 @@ class RoutingService : Service() {
                 }
                 publish(
                     when {
-                        choice == null -> "Not routing. Pick your earphone first."
-                        lost -> "Earphone disconnected. Routing stopped, media paused."
-                        else -> "Not routing. ${choice.name} is not connected."
+                        choice == null -> Phase.NeedChoice
+                        // Later device events must not replace "lost" with the milder "not connected".
+                        lost || status == Phase.Lost(choice.name) -> Phase.Lost(choice.name)
+                        else -> Phase.NotConnected(choice.name)
                     },
                 )
             }
@@ -198,16 +216,13 @@ class RoutingService : Service() {
                     // Not at once: a disconnect can look like a switch for a moment, and must still pause.
                     Shizu.main.postDelayed(forgetEarphone, SETTLE_MS)
                 }
-                if (gaveUp) return
+                if (gaveUp) return publish(Phase.GaveUp)
                 if (shouldTake(userAsked, outputs)) {
-                    publish("Switching Bluetooth audio to ${choice!!.name}…")
+                    publish(Phase.Switching(choice!!.name))
                     Shizu.main.removeCallbacks(activation)
                     Shizu.main.postDelayed(activation, DEBOUNCE_MS)
                 } else {
-                    publish(
-                        "${choice!!.name} is connected but not active, and no other Bluetooth device holds the " +
-                            "audio (phone speaker?), so it is left alone. Toggle off and on to take it.",
-                    )
+                    publish(Phase.LeftAlone(choice!!.name))
                 }
             }
             Step.ROUTE -> {
@@ -215,7 +230,7 @@ class RoutingService : Service() {
                 Shizu.main.removeCallbacks(forgetEarphone)
                 if (routed == choice) return
                 routed = choice
-                publish("Connecting to ${choice!!.name}…")
+                publish(Phase.Switching(choice!!.name))
                 Shizu.withRouter(this) { router -> register(router, choice) }
             }
         }
@@ -232,7 +247,7 @@ class RoutingService : Service() {
         if (!budget.tryAcquire(SystemClock.elapsedRealtime())) {
             gaveUp = true
             log("gave up: 5 activations in 60 s")
-            publish("Gave up after 5 tries in 60 s to take Bluetooth audio. Toggle off and on to try again.")
+            publish(Phase.GaveUp)
             return
         }
         activating = true
@@ -270,7 +285,7 @@ class RoutingService : Service() {
                 } else {
                     routed = null
                     log("register failed: $error")
-                    publish("Not routing. Registration failed: ${error.substringBefore('\n')}")
+                    publish(Phase.Failed)
                 }
             }
         }
@@ -285,10 +300,9 @@ class RoutingService : Service() {
             log("snapshot $reason: mixes=${mixes.size} aheadOfOurs=$ahead, ${mediaBinding(text, target.address)}")
             publish(
                 when (ahead) {
-                    null -> "Policy sent, but our mix is NOT in the audio policy dump. See diagnostics."
-                    0 -> "Routing to ${target.name}"
-                    else -> "Registered AFTER $ahead other mix(es), probably Android Auto's, so sound may go to " +
-                        "the car. Fix: disconnect Android Auto and reconnect it, leaving this on."
+                    null -> Phase.Failed // our mix is not in the audio policy dump
+                    0 -> Phase.Routing(target.name)
+                    else -> Phase.AfterOthers(target.name)
                 },
             )
         }
@@ -306,27 +320,37 @@ class RoutingService : Service() {
         }
     }
 
-    private fun publish(text: String) {
-        if (status != text) log("status: $text")
-        status = text
+    private fun publish(phase: Phase) {
+        if (status != phase) log("status: $phase")
+        status = phase
         listener?.invoke()
-        if (running) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
+        RoutingTileService.refresh()
+        if (running) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
     }
 
-    private fun notification(text: String): Notification {
+    private fun noteCar() = noteCar(audio, a2dp.connected(), takers)
+
+    private fun notification(): Notification {
+        val screen = currentScreen(this, a2dp.connected())
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(
             this, 1, Intent(this, RoutingService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
+        val detail = screen.detail(this)
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_earphone)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setSmallIcon(screen.kind.tone.icon)
+            .setColor(getColor(screen.kind.tone.color))
+            .setContentTitle(screen.title(this))
+            .setContentText(detail)
+            .setStyle(Notification.BigTextStyle().bigText(detail))
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .addAction(Notification.Action.Builder(null, getString(R.string.stop), stop).build())
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .addAction(
+                Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_power), getString(R.string.turn_off), stop)
+                    .build(),
+            )
             .build()
     }
 
@@ -347,7 +371,7 @@ class RoutingService : Service() {
 
         var running = false
             private set
-        var status = "Off"
+        var status: Phase = Phase.Idle
             private set
         var listener: (() -> Unit)? = null
 

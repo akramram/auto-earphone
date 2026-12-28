@@ -1,46 +1,80 @@
 package com.kurulabs.autoearphone
 
-import android.app.Activity
 import android.content.Intent
-import android.graphics.Typeface
 import android.os.Bundle
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-class DiagnosticsActivity : Activity() {
+class DiagnosticsActivity : ComponentActivity() {
 
-    private lateinit var text: TextView
+    private var text by mutableStateOf("")
 
+    @OptIn(ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        text = TextView(this).apply {
-            typeface = Typeface.MONOSPACE
-            textSize = 10f
-            setTextIsSelectable(true)
+        enableEdgeToEdge()
+        setContent {
+            AppTheme {
+                Scaffold { insets ->
+                    Column(
+                        Modifier.fillMaxSize().padding(insets).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.diagnostics),
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button({ export() }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.export)) }
+                            OutlinedButton(
+                                { Shizu.snapshot(this@DiagnosticsActivity, "manual") { show() } },
+                                Modifier.heightIn(min = 48.dp),
+                            ) { Text(stringResource(R.string.refresh)) }
+                        }
+                        SelectionContainer(Modifier.verticalScroll(rememberScrollState())) {
+                            Text(text, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp)
+                        }
+                    }
+                }
+            }
         }
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            fitsSystemWindows = true
-            addView(Button(context).apply {
-                setText(R.string.refresh)
-                setOnClickListener { Shizu.snapshot(context, "manual") { show() } }
-            })
-            addView(Button(context).apply {
-                setText(R.string.export)
-                setOnClickListener { export() }
-            })
-            addView(ScrollView(context).apply { addView(text) })
-        }
-        setContentView(column)
         show()
     }
 
     /** Events first, then the newest snapshot (the head of it, to keep the view responsive). */
     private fun show() {
         val latest = EventLog.snapshots(this).lastOrNull()
-        text.text = buildString {
+        text = buildString {
             appendLine(Shizu.describe())
             appendLine("\n== events ==")
             appendLine(EventLog.tail(context = this@DiagnosticsActivity, lines = 80))
@@ -62,6 +96,7 @@ class DiagnosticsActivity : Activity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data ?: return
         if (resultCode != RESULT_OK) return
         Shizu.io.execute {

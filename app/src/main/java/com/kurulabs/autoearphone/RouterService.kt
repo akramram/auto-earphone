@@ -175,6 +175,11 @@ class RouterService(base: Context) : IRouter.Stub() {
         }.onFailure { Log.e(TAG, "unregister failed", it) }
     }
 
+    override fun globalSetting(name: String): String = runCatching {
+        val process = ProcessBuilder("settings", "get", "global", name).start()
+        process.inputStream.use { it.reader().readText().trim() }
+    }.getOrDefault("")
+
     override fun snapshot(out: ParcelFileDescriptor) {
         runCatching {
             ParcelFileDescriptor.AutoCloseOutputStream(out).use { stream ->

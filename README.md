@@ -6,7 +6,8 @@ using [Shizuku](https://github.com/RikkaApps/Shizuku) for shell-uid privileges.
 
 **Phone calls are out of scope.** Call audio, call signalling and the ringtone are left alone.
 
-**Sound has not yet been heard through this app on a phone, and it has not been run with Android Auto.**
+**It works in the owner's car**: YouTube Music and navigation came out of the earphone under wireless Android
+Auto. Calls, long drives and several failure cases are still unverified (below).
 
 ## Build
 
@@ -99,6 +100,13 @@ The phone's build may differ.
   within about 0.6 s. The phone allows 5 connected A2DP devices.
 - The car's device class is `0x200424`, not car audio, so class cannot identify a car.
 
+### In the car, with activation (2026-12-28, 11:48:44 to 11:50:40)
+
+- The owner heard YouTube Music and navigation in the Bluetooth earphone.
+- Activation through `BluetoothA2dp.setActiveDevice` from the shell worked on the phone, and the call (HFP)
+  device moved to the earphone too.
+- `mixes=3 aheadOfOurs=0`: our mix was registered ahead of Android Auto's.
+
 ### Run on an API 35 emulator with Shizuku 13.6.0, target = built-in speaker
 
 - Permission request, router bind as uid 2000, the four permissions above and `BLUETOOTH_CONNECT` granted.
@@ -121,15 +129,43 @@ The emulator offers its speaker (`Devices.kt`, `Build.HARDWARE == "ranchu"`) bec
 
 ### Not verified
 
-- That sound comes out of the earphone.
-- Activation from the shell on this phone, the take-back when the car reclaims A2DP, and whether it lands
-  before Android Auto registers.
-- What the car and Android Auto do when the earphone takes A2DP (and probably HFP).
-- That navigation guidance and assistant sound under Android Auto use the routed usages.
-- That a real disconnect pauses media, including while another device takes over.
+- Long drives, and the screen off for a long time (see compressed offload below).
+- The car taking A2DP back while routing is already on.
+- Losing the earphone mid-drive: that media pauses, including while another device takes over.
+- Calls: where ringing and voice go, and whether turning off the car's Media audio keeps them in the car.
 - What the output switcher's "phone speaker" does; if it leaves the earphone as the A2DP active device, the
   mix keeps sending audio to the earphone.
 - LE Audio and hearing aids (listed, never activated by the app).
+- The new screen on a real phone; see "Screen" for what only a phone can confirm.
+
+## Screen
+
+One large switch and one status with at most one action, then a readiness list, the earphone picker and the
+note about calls. Text is Indonesian. Compose with Material 3, because the screen is one function of state
+and the debug previews, large fonts, dark theme and TalkBack come with it; the debug APK grew from 2.6 MB to
+about 29 MB (not minified). The palette is fixed rather than dynamic colour so that green always means
+routing and amber always means "fix me". There is also a Quick Settings tile ("Earphone").
+
+`UiState.kt` and `Readiness.kt` are plain Kotlin and unit tested. `State.kt` reads the facts from Android.
+Screenshots are in `docs/screenshots`: `real-*` come from the app running on the emulator, `preview-*` from
+the debug-only `PreviewActivity` with made-up devices.
+
+**Which device is the car** is a guess, shown as "(dugaan)": while Android Auto is connected, a device other
+than the earphone that holds or took the audio. The owner can confirm or deny it. It can only be noted while
+the app or its service is running, and the Bluetooth class is not used.
+
+**Read on the emulator:** `adb_wifi_enabled` and developer options (directly, updating live), Bluetooth,
+permissions, Shizuku's four states. **Opened on the emulator:** Shizuku, Developer options scrolled to
+Wireless debugging, the build-number screen when developer options are off, Bluetooth settings, and the app
+info page as the fallback for Android Auto.
+
+**Only a phone can confirm:** that Android Auto reports its connection (the emulator has a stub, so the row
+says "tidak diketahui" there) and what its settings row opens; whether Android 17 still lets the app read
+`adb_wifi_enabled` (if not, it is read through the Shizuku router, a path that has not run); the car guess;
+TalkBack.
+
+No permission was added. The manifest only gained `<queries>` for Shizuku, Android Auto and its connection
+provider. Battery optimisation is not listed: nothing seen so far says the foreground service needs it.
 
 ## Limits and risks
 
@@ -150,14 +186,14 @@ it through wireless debugging. Allow Nearby devices, notifications and the Shizu
 ### At home, phone only
 
 1. Connect the earphone. It appears in the list even if something else is active. Pick it, switch on, expect
-   "Routing to …".
+   "Suara ke …".
 2. Connect a second A2DP device (a speaker) so that it takes the audio: within seconds it should return to
    the earphone. Export the log and check `activation accepted`, `A2DP active device` and `HFP` lines.
 3. Choose the phone speaker in the media output switcher: note whether sound stays on the speaker.
 4. Play YT Music, screen off for a few minutes; trigger a Maps prompt, a notification, the assistant.
 5. Put the earphone in its case while playing: media pauses, nothing from the speaker. Take it out: routing
    returns.
-6. Notification **Stop**, then force-stop while routing: normal audio both times.
+6. Notification **Matikan**, then force-stop while routing: normal audio both times.
 
 ### In the car (set up while parked)
 
@@ -167,9 +203,9 @@ Run A first. Run B only if calls must stay on the car or A does not hold.
 1. Start Shizuku, connect the earphone, pick it, switch on. Start the car.
 2. Within about 25 s the log should show the car taking A2DP, `activation requested`, `activation accepted`
    and `policy registered`, all before Android Auto's remote-submix lines.
-3. Status must be "Routing to <earphone name>", and the snapshot line `media tracks: N on our mix, 0 elsewhere`.
+3. Status must be "Suara ke <earphone name>", and the snapshot line `media tracks: N on our mix, 0 elsewhere`.
 4. Play music, navigate, use the assistant; note where each plays. Screen off for five minutes.
-5. If the status says registered after other mixes: reconnect Android Auto and check again.
+5. If the status says "Sambungkan ulang Android Auto": reconnect Android Auto and check again.
 6. Make one test call while parked: note where ringing and voice go.
 7. Earphone into the case: media pauses. Switch off, **Export log**.
 
