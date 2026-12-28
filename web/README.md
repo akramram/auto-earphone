@@ -10,10 +10,11 @@ The font (Plus Jakarta Sans, OFL) is self-hosted in `site/fonts`.
 ## New app version
 
 - APK: `site/index.html` has the download path twice; version, size and SHA-256 once each (section `#unduh`).
-- How-to screenshots: `python3 art/shots.py <shizuku> <pilih> <siap>` (full-screen shots; output size stays 540x585).
+- How-to screenshots: `python3 art/shots.py <shizuku> <pilih> <siap>` (raw emulator captures; see the script).
   Check the `alt` texts in `site/index.html` still describe them.
+- Raise `?v=` on every changed image and stylesheet.
 - The hero still and `og.png` show the app screen too: replace `public/app/app-nyala.png` in the scratch copy
-  and render `hero` again.
+  (1080x1890, status bar cut off) and render `hero` again.
 
 ```sh
 docker compose up -d   # restart after editing nginx.conf

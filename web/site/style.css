@@ -94,7 +94,7 @@ main>.wrap+.wrap{margin-top:clamp(3.5rem,9vw,6rem)}
 .steps .key::before{background:var(--mustard)}
 .steps .key a{color:inherit}
 /* The top of the real screen, peeking out of the card's lower edge. */
-.shot{width:min(100%,17rem);margin:1rem auto -.5rem;border:5px solid #1c1b2e;border-bottom:0;border-radius:1.5rem 1.5rem 0 0;aspect-ratio:540/440;object-fit:cover;object-position:top}
+.shot{width:min(100%,17rem);margin:1rem auto -.5rem;border:5px solid #1c1b2e;border-bottom:0;border-radius:1.5rem 1.5rem 0 0}
 .after{margin:1.25rem 0 0}
 .deco{display:none}
 
