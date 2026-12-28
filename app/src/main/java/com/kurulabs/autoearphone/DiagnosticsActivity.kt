@@ -5,19 +5,20 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -44,7 +45,7 @@ class DiagnosticsActivity : ComponentActivity() {
                 Scaffold { insets ->
                     Column(
                         Modifier.fillMaxSize().padding(insets).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
                             stringResource(R.string.diagnostics),
@@ -55,14 +56,22 @@ class DiagnosticsActivity : ComponentActivity() {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Button({ export() }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.export)) }
-                            OutlinedButton(
+                            ClayButton({ export() }) { Text(stringResource(R.string.export)) }
+                            ClayButton(
                                 { Shizu.snapshot(this@DiagnosticsActivity, "manual") { show() } },
-                                Modifier.heightIn(min = 48.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = MaterialTheme.colorScheme.primary,
                             ) { Text(stringResource(R.string.refresh)) }
                         }
-                        SelectionContainer(Modifier.verticalScroll(rememberScrollState())) {
-                            Text(text, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp)
+                        // The log stays on a flat panel: no texture or shading behind small text.
+                        Box(
+                            Modifier.weight(1f).fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(24.dp))
+                                .padding(16.dp),
+                        ) {
+                            SelectionContainer(Modifier.verticalScroll(rememberScrollState())) {
+                                Text(text, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp)
+                            }
                         }
                     }
                 }

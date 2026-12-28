@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Notification accents; the screen's colours are in Theme.kt. -->
-    <color name="tone_off">#475569</color>
-    <color name="tone_busy">#4F46E5</color>
-    <color name="tone_good">#047857</color>
-    <color name="tone_problem">#92400E</color>
-    <color name="window">#F7F6FF</color>
+    <color name="tone_off">#58547A</color>
+    <color name="tone_busy">#4452B8</color>
+    <color name="tone_good">#0E7750</color>
+    <color name="tone_problem">#8A4B00</color>
+    <color name="window">#FBF3E4</color>
 </resources>
