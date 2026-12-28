@@ -143,10 +143,15 @@ The emulator offers its speaker (`Devices.kt`, `Build.HARDWARE == "ranchu"`) bec
 ## Screen
 
 One large switch and one status with at most one action, then a readiness list, the earphone picker and the
-note about calls. Text is Indonesian. Compose with Material 3, because the screen is one function of state
+note about calls. Text is casual Indonesian ("kamu"), as on the website. Compose with Material 3, because the screen is one function of state
 and the debug previews, large fonts, dark theme and TalkBack come with it; the debug APK grew from 2.6 MB to
 about 29 MB (not minified). The palette is fixed rather than dynamic colour so that green always means
 routing and amber always means "fix me". There is also a Quick Settings tile ("Earphone").
+
+The look is matte clay, like the videos and the website (`Clay.kt`: drop and inner shadows, a button that
+sinks when held). The illustrations in `res/drawable-nodpi` are stills rendered with the videos' Three.js
+pipeline and are only decoration: every state is also told by a title, a glyph and "Nyala"/"Mati". Headings use
+Plus Jakarta Sans 800 (OFL, `assets/OFL.txt`). Animations follow the system's animator scale.
 
 `UiState.kt` and `Readiness.kt` are plain Kotlin and unit tested. `State.kt` reads the facts from Android.
 Screenshots are in `docs/screenshots`: `real-*` come from the app running on the emulator, `preview-*` from

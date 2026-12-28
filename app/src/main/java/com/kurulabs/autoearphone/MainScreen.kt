@@ -360,20 +360,27 @@ private fun Earphones(
                     // A guess can be confirmed or denied; the owner's word is never guessed over.
                     if (!item.confirmedCar) CarMark(R.string.mark_car) { markCar(item.output, true) }
                     if (item.likelyCar) CarMark(R.string.mark_not_car) { markCar(item.output, false) }
+                    // Beside large text it would squeeze the name into a sliver.
+                    if (largeText()) PickButton(item, pick)
                 }
-                val description = stringResource(R.string.pick_description, item.output.name)
-                ClayButton(
-                    { pick(item) },
-                    Modifier.semantics { contentDescription = description },
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ) { Text(stringResource(R.string.pick)) }
+                if (!largeText()) PickButton(item, pick)
             }
         }
         if (model.devices.isEmpty()) {
             Text(stringResource(R.string.no_earphone), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+@Composable
+private fun PickButton(item: DeviceItem, pick: (DeviceItem) -> Unit) {
+    val description = stringResource(R.string.pick_description, item.output.name)
+    ClayButton(
+        { pick(item) },
+        Modifier.semantics { contentDescription = description },
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    ) { Text(stringResource(R.string.pick)) }
 }
 
 /**

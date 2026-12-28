@@ -37,7 +37,7 @@ fun toneColors(tone: Tone, dark: Boolean): ToneColors = when (tone) {
     Tone.PROBLEM -> if (dark) {
         ToneColors(Color(0xFF543A0E), Color(0xFFFFE4A8), Color(0xFFFFC247), Color(0xFF2B1B00))
     } else {
-        ToneColors(Color(0xFFFFE3A6), Color(0xFF522D00), Color(0xFF8A4B00), Color.White)
+        ToneColors(Color(0xFFFFE3A6), Color(0xFF522D00), Color(0xFFF2A71F), Color(0xFF2B1B00))
     }
 }
 
