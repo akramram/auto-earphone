@@ -219,3 +219,7 @@ steps 1 to 7. Note whether Android Auto still works, and where calls go.
 But it is a persistent Bluetooth setting: if the app dies or is uninstalled, the car stays without media
 audio. It also needs a second "which one is the car" choice. The **Media audio** toggle does the same thing,
 visibly and reversibly, so use that.
+
+## License
+
+[MIT](LICENSE)
