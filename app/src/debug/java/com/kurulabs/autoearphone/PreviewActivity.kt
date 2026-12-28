@@ -48,7 +48,6 @@ class PreviewActivity : ComponentActivity() {
         }
         val readiness = Readiness(
             shizuku = shizuku,
-            developerOptions = true,
             wirelessDebugging = state != "DEBUG_OFF" && !problems,
             bluetoothOn = kind != Kind.BLUETOOTH_OFF,
             bluetoothAllowed = kind != Kind.NO_BLUETOOTH_PERMISSION,

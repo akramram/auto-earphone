@@ -16,7 +16,6 @@ enum class Note(val level: Level) {
     /** Off, but Shizuku already runs: only needed again after a phone restart. */
     DEBUG_NOT_NEEDED(Level.OFF),
     DEBUG_NEEDED(Level.ATTENTION),
-    DEVELOPER_OFF(Level.ATTENTION),
     DEBUG_UNKNOWN(Level.UNKNOWN),
     BLUETOOTH_ON(Level.ON),
     BLUETOOTH_OFF(Level.ATTENTION),
@@ -45,10 +44,23 @@ data class Row(val item: Item, val note: Note, val name: String = "", val guess:
 
 data class CarSeen(val name: String, val confirmed: Boolean, val holdsAudio: Boolean)
 
+/** A "1"/"0" setting as text; anything else, including a missing one, is unknown. */
+fun flag(raw: String?): Boolean? = when (raw) {
+    "1" -> true
+    "0" -> false
+    else -> null
+}
+
+/**
+ * Whether developer options are on. Android 17 lets the app read "off" or nothing while they are on, so only
+ * [shell] (read through Shizuku) can say they are off. Wireless debugging being on proves they are on.
+ */
+fun developerOptions(app: Boolean?, shell: Boolean?, wirelessDebugging: Boolean?): Boolean? =
+    if (app == true || wirelessDebugging == true) true else shell
+
 /** null means it could not be read, never "no". */
 data class Readiness(
     val shizuku: ShizukuState,
-    val developerOptions: Boolean?,
     val wirelessDebugging: Boolean?,
     val bluetoothOn: Boolean?,
     val bluetoothAllowed: Boolean,
@@ -88,7 +100,6 @@ fun readinessRows(state: Readiness, screen: Screen): List<Row> = with(state) {
         when {
             wirelessDebugging == true -> Note.DEBUG_ON
             running && wirelessDebugging == false -> Note.DEBUG_NOT_NEEDED
-            !running && developerOptions == false -> Note.DEVELOPER_OFF
             wirelessDebugging == false -> Note.DEBUG_NEEDED
             else -> Note.DEBUG_UNKNOWN
         },

@@ -77,8 +77,7 @@
     <string name="note_shizuku_stopped">Belum berjalan</string>
     <string name="note_shizuku_denied">Berjalan, belum diizinkan</string>
     <string name="note_debug_not_needed">Mati. Tidak apa-apa, hanya perlu untuk memulai Shizuku setelah HP dinyalakan ulang.</string>
-    <string name="note_debug_needed">Mati. Nyalakan untuk memulai Shizuku.</string>
-    <string name="note_developer_off">Opsi developer mati. Ketuk Nomor build 7 kali.</string>
+    <string name="note_debug_needed">Mati. Nyalakan untuk memulai Shizuku. Kalau Opsi developer belum ada, ketuk Nomor build 7 kali.</string>
     <string name="note_unknown">Tidak diketahui</string>
     <string name="note_earphone_none">Belum dipilih</string>
     <string name="note_away">Tidak tersambung</string>

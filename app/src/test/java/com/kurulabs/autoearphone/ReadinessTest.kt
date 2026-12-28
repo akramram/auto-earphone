@@ -2,13 +2,13 @@ package com.kurulabs.autoearphone
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReadinessTest {
     private val ready = Readiness(
         shizuku = ShizukuState.READY,
-        developerOptions = true,
         wirelessDebugging = true,
         bluetoothOn = true,
         bluetoothAllowed = true,
@@ -43,12 +43,32 @@ class ReadinessTest {
 
     @Test
     fun wirelessDebuggingOffIsFineWhileShizukuRuns() {
-        val off = ready.copy(wirelessDebugging = false, developerOptions = false)
+        val off = ready.copy(wirelessDebugging = false)
         assertEquals(Note.DEBUG_NOT_NEEDED, note(off, Item.WIRELESS_DEBUGGING))
         assertEquals(Level.OFF, Note.DEBUG_NOT_NEEDED.level)
-        val stopped = off.copy(shizuku = ShizukuState.NOT_RUNNING, developerOptions = true)
+        val stopped = off.copy(shizuku = ShizukuState.NOT_RUNNING)
         assertEquals(Note.DEBUG_NEEDED, note(stopped, Item.WIRELESS_DEBUGGING))
-        assertEquals(Note.DEVELOPER_OFF, note(stopped.copy(developerOptions = false), Item.WIRELESS_DEBUGGING))
+    }
+
+    @Test
+    fun aMissingSettingIsUnknown() {
+        assertEquals(true, flag("1"))
+        assertEquals(false, flag("0"))
+        for (raw in listOf(null, "", "null")) assertNull("$raw", flag(raw))
+    }
+
+    @Test
+    fun developerOptionsAreOffOnlyWhenTheShellSaysSo() {
+        // Android 17: the app says off (or nothing) while wireless debugging is on.
+        assertEquals(true, developerOptions(app = false, shell = null, wirelessDebugging = true))
+        assertEquals(true, developerOptions(app = null, shell = false, wirelessDebugging = true))
+        assertEquals(true, developerOptions(app = true, shell = null, wirelessDebugging = false))
+        assertEquals(true, developerOptions(app = false, shell = true, wirelessDebugging = false))
+        assertEquals(false, developerOptions(app = false, shell = false, wirelessDebugging = false))
+        assertEquals(false, developerOptions(app = null, shell = false, wirelessDebugging = null))
+        // Unconfirmed is unknown, so Developer options are opened rather than About phone.
+        assertNull(developerOptions(app = false, shell = null, wirelessDebugging = false))
+        assertNull(developerOptions(app = null, shell = null, wirelessDebugging = null))
     }
 
     @Test

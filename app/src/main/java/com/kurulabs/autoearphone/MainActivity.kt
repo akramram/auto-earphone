@@ -30,9 +30,10 @@ class MainActivity : ComponentActivity() {
     private var a2dp: A2dp? = null
     private var model by mutableStateOf<MainModel?>(null)
 
-    private val binderReceived = Shizuku.OnBinderReceivedListener { render() }
-    private val binderDead = Shizuku.OnBinderDeadListener { render() }
-    private val permissionResult = Shizuku.OnRequestPermissionResultListener { _, _ -> render() }
+    // Shizuku may arrive after onResume, and the shell reading needs it.
+    private val binderReceived = Shizuku.OnBinderReceivedListener { readDebugging() }
+    private val binderDead = Shizuku.OnBinderDeadListener { readDebugging() }
+    private val permissionResult = Shizuku.OnRequestPermissionResultListener { _, _ -> readDebugging() }
     private val devices = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = render()
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = render()
@@ -45,13 +46,18 @@ class MainActivity : ComponentActivity() {
         override fun onChange(selfChange: Boolean) = readDebugging()
     }
 
-    /** Read through Shizuku when the app itself may not. */
+    /** Read through Shizuku when the app's own reading is missing or cannot be trusted. */
     private var debuggingByShell: Boolean? = null
+    private var developerByShell: Boolean? = null
+
+    /** null when unconfirmed; see [developerOptions]. */
+    private var developer: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         audio = getSystemService(AudioManager::class.java)
+        logRawSettings()
         val actions = MainActions(
             toggle = ::setRouting,
             fix = ::fix,
@@ -135,10 +141,11 @@ class MainActivity : ComponentActivity() {
         val devices = deviceItems(entries, active, choice, guessedCars(), confirmedCars())
         val screen = currentScreen(this, connected)
         val car = devices.filter { it.likelyCar }.maxByOrNull { it.confirmedCar }
+        val wireless = globalFlag(ADB_WIFI) ?: debuggingByShell
+        developer = developerOptions(globalFlag(DEVELOPER), developerByShell, wireless)
         val readiness = Readiness(
             shizuku = shizukuState(),
-            developerOptions = globalFlag(DEVELOPER),
-            wirelessDebugging = globalFlag(ADB_WIFI) ?: debuggingByShell,
+            wirelessDebugging = wireless,
             bluetoothOn = bluetoothOn(),
             bluetoothAllowed = bluetoothAllowed(),
             notificationsAllowed = notificationsAllowed(),
@@ -153,12 +160,19 @@ class MainActivity : ComponentActivity() {
 
     private fun readDebugging() {
         debuggingByShell = null
-        if (globalFlag(ADB_WIFI) == null && Shizu.ready()) {
+        developerByShell = null
+        val wireless = globalFlag(ADB_WIFI)
+        val unsure = wireless == null || (wireless != true && globalFlag(DEVELOPER) != true)
+        if (unsure && Shizu.ready()) {
             Shizu.withRouter(this) { router ->
                 Shizu.io.execute {
-                    val value = runCatching { router.globalSetting(ADB_WIFI) }.getOrNull()
+                    val values = runCatching { router.globalSetting(ADB_WIFI) to router.globalSetting(DEVELOPER) }
                     Shizu.main.post {
-                        debuggingByShell = value?.let { it == "1" }
+                        // A failed call (the router was released meanwhile) must not erase an earlier answer.
+                        values.onSuccess { (debugging, options) ->
+                            debuggingByShell = flag(debugging)
+                            developerByShell = flag(options)
+                        }
                         if (!RoutingService.running) Shizu.release()
                         render()
                     }
@@ -166,6 +180,16 @@ class MainActivity : ComponentActivity() {
             }
         }
         render()
+    }
+
+    /** Once per process: what the app itself reads, so a phone's log shows null, "0" or a refusal. */
+    private fun logRawSettings() {
+        if (rawLogged) return
+        rawLogged = true
+        for (name in listOf(DEVELOPER, ADB_WIFI)) {
+            val raw = runCatching { Settings.Global.getString(contentResolver, name)?.let { "\"$it\"" } ?: "null" }
+            EventLog.add(this, "app reads $name = ${raw.getOrElse { it.toString() }}")
+        }
     }
 
     private fun pick(output: Output) {
@@ -215,7 +239,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openWirelessDebugging() {
-        if (globalFlag(DEVELOPER) == false) {
+        if (developer == false) {
             // Developer options appear after tapping the build number on this screen seven times.
             open(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS), Intent(Settings.ACTION_SETTINGS))
         } else {
@@ -273,6 +297,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        var rawLogged = false
         const val REQUEST_FIX = 2
         const val ADB_WIFI = "adb_wifi_enabled"
         const val DEVELOPER = Settings.Global.DEVELOPMENT_SETTINGS_ENABLED

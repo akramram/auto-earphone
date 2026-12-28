@@ -154,14 +154,21 @@ the debug-only `PreviewActivity` with made-up devices.
 than the earphone that holds or took the audio. The owner can confirm or deny it. It can only be noted while
 the app or its service is running, and the Bluetooth class is not used.
 
+**Android 17 finding (owner's Pixel 6 Pro):** the app read `development_settings_enabled` as off (or not at all)
+while the shell read `1` and wireless debugging was on. So a missing setting counts as unknown, developer
+options count as off only when the shell confirms it through Shizuku, and the log's "app reads ..." lines
+record the raw values. `adb_wifi_enabled` was read correctly.
+When developer options really are off and Shizuku cannot confirm it, the row opens Developer options, which
+closes itself at once on the API 35 emulator; the row's text then says to tap Build number seven times.
+
 **Read on the emulator:** `adb_wifi_enabled` and developer options (directly, updating live), Bluetooth,
 permissions, Shizuku's four states. **Opened on the emulator:** Shizuku, Developer options scrolled to
-Wireless debugging, the build-number screen when developer options are off, Bluetooth settings, and the app
+Wireless debugging, the build-number screen when the shell confirms developer options are off, Bluetooth settings, and the app
 info page as the fallback for Android Auto.
 
 **Only a phone can confirm:** that Android Auto reports its connection (the emulator has a stub, so the row
-says "tidak diketahui" there) and what its settings row opens; whether Android 17 still lets the app read
-`adb_wifi_enabled` (if not, it is read through the Shizuku router, a path that has not run); the car guess;
+says "tidak diketahui" there) and what its settings row opens; whether the Developer options row now opens the
+right page on Android 17; the car guess;
 TalkBack.
 
 No permission was added. The manifest only gained `<queries>` for Shizuku, Android Auto and its connection

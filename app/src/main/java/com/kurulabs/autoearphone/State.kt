@@ -50,9 +50,8 @@ fun Context.androidAutoConnected(): Boolean? = runCatching {
         ?.use { it.moveToFirst() && it.getInt(it.getColumnIndexOrThrow(column)) == 2 }
 }.getOrNull()
 
-/** A "1"/"0" global setting; null when this app may not read it. Unset means off. */
-fun Context.globalFlag(name: String): Boolean? =
-    runCatching { Settings.Global.getString(contentResolver, name) == "1" }.getOrNull()
+/** A "1"/"0" global setting as this app sees it; null when missing or unreadable. */
+fun Context.globalFlag(name: String): Boolean? = flag(runCatching { Settings.Global.getString(contentResolver, name) }.getOrNull())
 
 fun Context.bluetoothOn(): Boolean? = getSystemService(BluetoothManager::class.java).adapter?.isEnabled
 
@@ -215,7 +214,6 @@ fun Row.text(context: Context): String {
             Note.DEBUG_ON, Note.BLUETOOTH_ON -> R.string.on
             Note.DEBUG_NOT_NEEDED -> R.string.note_debug_not_needed
             Note.DEBUG_NEEDED -> R.string.note_debug_needed
-            Note.DEVELOPER_OFF -> R.string.note_developer_off
             Note.DEBUG_UNKNOWN, Note.BLUETOOTH_UNKNOWN, Note.AUTO_UNKNOWN -> R.string.note_unknown
             Note.BLUETOOTH_OFF -> R.string.off
             Note.EARPHONE_NONE -> R.string.note_earphone_none
