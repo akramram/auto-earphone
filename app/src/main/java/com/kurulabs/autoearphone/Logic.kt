@@ -27,6 +27,29 @@ fun nextStep(enabled: Boolean, shizukuReady: Boolean, wanted: String?, connected
     else -> Step.ROUTE
 }
 
+private const val ANONYMIZED = "XX:XX:XX:XX:"
+
+/**
+ * The app process sees Bluetooth addresses as XX:XX:XX:XX:12:34; the shell process and dumpsys see them
+ * whole. [seen] is the app's form, [full] the other side's.
+ */
+fun sameAddress(seen: String, full: String): Boolean =
+    seen == full || (seen.startsWith(ANONYMIZED) && seen.takeLast(5).equals(full.takeLast(5), ignoreCase = true))
+
+/**
+ * The router's outputs that can be the app's [wanted] one. Exact matches win; an anonymized address also
+ * needs the same type and name. The caller must refuse anything but exactly one: the car is an output too.
+ */
+fun matchOutputs(wanted: Output, outputs: List<Output>): List<Output> {
+    val sameType = outputs.filter { it.type == wanted.type }.distinct()
+    return sameType.filter { it.address == wanted.address }.ifEmpty {
+        sameType.filter { it.name == wanted.name && sameAddress(wanted.address, it.address) }
+    }
+}
+
+/** For logs: type, name and only the last two octets of the address. */
+fun Output.redacted() = "type=$type name=$name address=…${address.takeLast(5)}"
+
 data class Mix(val routeFlags: String, val address: String)
 
 /** Reads the mix list, in match order, from `dumpsys media.audio_policy`. */
@@ -39,5 +62,5 @@ fun parseMixes(dump: String): List<Mix> =
 
 /** How many mixes are matched before our render mix, or null when ours is not registered. */
 fun mixesAheadOfOurs(mixes: List<Mix>, address: String): Int? =
-    mixes.indexOfFirst { it.address == address && it.routeFlags == "MIX_ROUTE_FLAG_RENDER" }
+    mixes.indexOfFirst { sameAddress(address, it.address) && it.routeFlags == "MIX_ROUTE_FLAG_RENDER" }
         .takeIf { it >= 0 }

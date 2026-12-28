@@ -23,6 +23,39 @@ class LogicTest {
         for (callUsage in listOf(2, 3, 6)) assertFalse(callUsage in ROUTED_USAGES)
     }
 
+    private val seen = Output(8, "XX:XX:XX:XX:12:34", "Earbuds")
+    private val earphone = Output(8, "AA:BB:CC:DD:12:34", "Earbuds")
+    private val car = Output(8, "11:22:33:44:55:66", "Car")
+
+    @Test
+    fun anonymizedAddressMatchesTailTypeAndName() {
+        assertEquals(listOf(earphone), matchOutputs(seen, listOf(car, earphone)))
+    }
+
+    @Test
+    fun exactAddressWinsOverName() {
+        assertEquals(listOf(earphone), matchOutputs(earphone.copy(name = "renamed"), listOf(car, earphone)))
+    }
+
+    @Test
+    fun twoCandidatesAreBothReturned() {
+        val twin = earphone.copy(address = "00:00:00:00:12:34")
+        assertEquals(listOf(earphone, twin), matchOutputs(seen, listOf(earphone, twin)))
+    }
+
+    @Test
+    fun noCandidate() {
+        val others = listOf(car, earphone.copy(type = 26), earphone.copy(name = "Car"))
+        assertEquals(emptyList<Output>(), matchOutputs(seen, others))
+        assertEquals(emptyList<Output>(), matchOutputs(car.copy(address = "99:99:99:99:99:99"), listOf(car)))
+    }
+
+    @Test
+    fun anonymizedAddressFindsOurMixInTheDump() {
+        val dump = mix(1, "MIX_ROUTE_FLAG_LOOP_BACK", "addr=1") + mix(2, "MIX_ROUTE_FLAG_RENDER", earphone.address)
+        assertEquals(1, mixesAheadOfOurs(parseMixes(dump), seen.address))
+    }
+
     // Layout written by AudioPolicyMix::dump, android-17.0.0_r2.
     private fun mix(number: Int, flags: String, address: String) = """
           Audio Policy Mix $number (0xb400):

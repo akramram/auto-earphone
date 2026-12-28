@@ -28,17 +28,29 @@ class RouterService(base: Context) : IRouter.Stub() {
     private var policy: Any? = null
 
     @Synchronized
-    override fun start(deviceType: Int, address: String, owner: IBinder): String = try {
+    override fun start(deviceType: Int, address: String, name: String, owner: IBinder): String = try {
         stop()
-        val device = outputs().firstOrNull { it.type == deviceType && it.address == address }
-            ?: error("device type=$deviceType is not connected")
+        val wanted = Output(deviceType, address, name)
+        val devices = outputs()
+        val matches = matchOutputs(wanted, devices.map { it.toOutput() })
+        check(matches.size == 1) {
+            if (matches.isEmpty()) {
+                "no connected output matches ${wanted.redacted()}"
+            } else {
+                "${matches.size} outputs match ${wanted.redacted()}, not guessing which is the earphone. " +
+                    "Disconnect the other one, for example the car's media audio."
+            }
+        }
+        val device = devices.first { it.toOutput() == matches.single() }
         owner.linkToDeath({ destroy() }, 0)
         register(device)
         ""
     } catch (e: Exception) {
         val cause = e.cause ?: e // unwrap InvocationTargetException
         Log.e(TAG, "start failed", cause)
-        cause.toString()
+        // First line is for the status text, the rest only matters in the event log.
+        val seen = runCatching { outputs().joinToString("; ") { it.toOutput().redacted() } }.getOrElse { "$it" }
+        "$cause\nrouter sees: $seen"
     }
 
     private fun register(device: AudioDeviceInfo) {
@@ -72,7 +84,8 @@ class RouterService(base: Context) : IRouter.Stub() {
         val built = policyBuilderClass.getMethod("build").invoke(policyBuilder)
 
         val result = AudioManager::class.java.getMethod("registerAudioPolicy", policyClass).invoke(audio, built)
-        check(result == 0) // AudioManager.SUCCESS is hidden { "registerAudioPolicy returned $result" }
+        // 0 is AudioManager.SUCCESS, which is hidden.
+        check(result == 0) { "registerAudioPolicy returned $result" }
         policy = built
     }
 
@@ -116,6 +129,8 @@ class RouterService(base: Context) : IRouter.Stub() {
     }
 
     private fun outputs() = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+
+    private fun AudioDeviceInfo.toOutput() = Output(type, address, productName.toString())
 
     /** AudioService checks the caller's package against its uid, so claim the shell package. */
     private class ShellContext(base: Context) : ContextWrapper(base) {

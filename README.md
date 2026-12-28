@@ -6,7 +6,7 @@ using [Shizuku](https://github.com/RikkaApps/Shizuku) for shell-uid privileges.
 
 **Phone calls are out of scope.** Call audio, call signalling and the ringtone are left alone.
 
-**It has not yet been run on a real phone, with Bluetooth, or with Android Auto.**
+**Sound has not yet been heard through this app on a phone, and it has not been run with Android Auto.**
 
 ## Build
 
@@ -63,6 +63,16 @@ The phone's build may differ.
 - `A2dpServiceBinder.java`: `setActiveDevice` requires the caller to be system or the active user and to
   hold `BLUETOOTH_CONNECT`, so the shell could probably switch the active earphone. **Not implemented.**
 
+### Run on the owner's Pixel 6 Pro
+
+- First build, a Bluetooth earphone as the active A2DP output: Shizuku ready (uid 2000), but registration failed with
+  `device type=8 is not connected`.
+- Cause: the app process sees Bluetooth addresses anonymized (only the last two octets readable), while
+  `dumpsys media.audio_policy` shows them whole. The router compared the two exactly.
+- Fix, **not yet rerun on the phone**: the router also matches an anonymized address by its last two octets
+  plus type and product name, and refuses when more than one output matches (`matchOutputs` in `Logic.kt`).
+  That the shell's `getDevices` returns the whole address is inferred from the failure and the dump.
+
 ### Run on an API 35 emulator with Shizuku 13.6.0, target = built-in speaker
 
 - Permission request, router bind as uid 2000, the four permissions above and `BLUETOOTH_CONNECT` granted.
@@ -113,7 +123,7 @@ it through wireless debugging. Allow Nearby devices, notifications and the Shizu
 
 ### At home, phone only
 
-1. Connect the earphone, pick it **by address** in the app, switch on. Expect "Routing to …".
+1. Connect the earphone, pick it by the **last two octets of its address** in the app, switch on. Expect "Routing to …".
 2. Diagnostics: uid 2000, permissions `GRANTED`, one `MIX_ROUTE_FLAG_RENDER` mix with the earphone address.
 3. Prove routing: plug in a USB-C headset (it becomes the default output). Play YT Music: it must stay in
    the earphone. Switch off: it moves to the USB headset. Repeat on, with the screen off for a few minutes.

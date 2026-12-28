@@ -133,7 +133,7 @@ class RoutingService : Service() {
         Shizu.io.execute {
             // Skip if the earphone vanished or the switch went off while we were queued.
             if (routed != target) return@execute
-            val error = runCatching { router.start(target.type, target.address, Shizu.owner) }
+            val error = runCatching { router.start(target.type, target.address, target.name, Shizu.owner) }
                 .getOrElse { it.toString() }
             Shizu.main.post {
                 if (routed != target) return@post
@@ -143,7 +143,7 @@ class RoutingService : Service() {
                 } else {
                     routed = null
                     log("register failed: $error")
-                    publish("Not routing. Registration failed: $error")
+                    publish("Not routing. Registration failed: ${error.substringBefore('\n')}")
                 }
             }
         }
