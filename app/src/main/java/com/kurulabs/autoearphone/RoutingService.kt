@@ -5,32 +5,70 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothA2dp
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHeadset
+import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.view.KeyEvent
 import rikka.shizuku.Shizuku
 
-/** Keeps the routing alive and re-applies it as the earphone and Shizuku come and go. */
+/**
+ * Keeps the routing alive: takes the A2DP audio for the chosen earphone when another device (the car) holds
+ * it, and re-applies the policy as the earphone and Shizuku come and go. Main thread only.
+ */
 class RoutingService : Service() {
 
     private lateinit var audio: AudioManager
+    private lateinit var a2dp: A2dp
 
-    /** Address the policy is registered for, or being registered for. */
+    /** The choice the policy is registered for, or being registered for. */
     private var routed: Output? = null
+
+    /** Music is playing into the earphone, so losing it must pause. */
+    private var onEarphone = false
+
+    /** Set a while after the earphone stops being the output: later disconnects then pause nothing. */
+    private val forgetEarphone = Runnable { onEarphone = false }
+
+    /** The switch was just turned on or the device picked, so activating needs no other holder. */
+    private var userAsked = false
+    private var gaveUp = false
+    private var activating = false
+    private val budget = Budget()
 
     private val devices = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = onDevices("added", added)
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = onDevices("removed", removed)
     }
+    private val bluetooth = object : BroadcastReceiver() {
+        @Suppress("DEPRECATION") // the typed getter needs API 33
+        override fun onReceive(context: Context, intent: Intent) {
+            val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
+            val who = device?.address?.let { "…${it.takeLast(5)}" } ?: "none"
+            when (intent.action) {
+                ACTION_A2DP_ACTIVE -> log("A2DP active device: $who")
+                ACTION_HFP_ACTIVE -> log("HFP (call) active device: $who")
+                else -> log("A2DP connection state of $who: ${intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)}")
+            }
+            apply()
+        }
+    }
     private val binderReceived = Shizuku.OnBinderReceivedListener { log("Shizuku connected"); apply() }
     private val binderDead = Shizuku.OnBinderDeadListener {
         log("Shizuku died")
         routed = null
+        activating = false
         Shizu.release()
         apply()
     }
@@ -40,6 +78,9 @@ class RoutingService : Service() {
             Shizu.main.postDelayed(this, SNAPSHOT_MS)
         }
     }
+    private val remoteSubmixSnapshot = Runnable { takeSnapshot("remote-submix") }
+    private val activation = Runnable { activate() }
+    private val recheck = Runnable { apply() }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -51,11 +92,23 @@ class RoutingService : Service() {
         Shizu.onChange = {
             log("router process disconnected")
             routed = null
+            activating = false
             publish("Routing lost: the router process stopped. Toggle off and on.")
         }
         Shizuku.addBinderReceivedListener(binderReceived)
         Shizuku.addBinderDeadListener(binderDead)
         audio.registerAudioDeviceCallback(devices, Shizu.main)
+        val filter = IntentFilter().apply {
+            addAction(ACTION_A2DP_ACTIVE)
+            addAction(ACTION_HFP_ACTIVE)
+            addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(bluetooth, filter, RECEIVER_EXPORTED) // protected broadcasts from the Bluetooth app
+        } else {
+            registerReceiver(bluetooth, filter)
+        }
+        a2dp = A2dp(this) { apply() }
         Shizu.main.postDelayed(periodic, SNAPSHOT_MS)
     }
 
@@ -67,21 +120,27 @@ class RoutingService : Service() {
         }
         startForeground(NOTIFICATION_ID, notification("Starting"), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         running = true
-        log("routing switched on")
+        log("routing switched on, earphone: ${selected(this)?.redacted() ?: "none chosen"}")
         unroute() // the user may have picked another device
+        onEarphone = false
+        userAsked = true
+        gaveUp = false
+        budget.reset()
         apply()
         return START_NOT_STICKY // after a system kill the user must see it is off and switch it on
     }
 
     override fun onDestroy() {
+        running = false
         Shizu.onChange = null
         Shizuku.removeBinderReceivedListener(binderReceived)
         Shizuku.removeBinderDeadListener(binderDead)
         audio.unregisterAudioDeviceCallback(devices)
-        Shizu.main.removeCallbacks(periodic)
+        unregisterReceiver(bluetooth)
+        a2dp.close()
+        for (task in listOf(periodic, remoteSubmixSnapshot, activation, recheck, forgetEarphone)) Shizu.main.removeCallbacks(task)
         unroute()
         Shizu.io.execute { Shizu.main.post { if (!running) Shizu.release() } }
-        running = false
         log("routing switched off")
         publish("Off")
     }
@@ -90,41 +149,106 @@ class RoutingService : Service() {
         val sinks = changed.filter { it.isSink }
         if (sinks.isEmpty()) return
         log("devices $what: " + sinks.joinToString { "type=${it.type} ${it.productName}" })
+        // Remote submix outputs come and go with Android Auto's mixes; look once it has settled.
+        if (sinks.any { it.type == AudioDeviceInfo.TYPE_REMOTE_SUBMIX }) {
+            Shizu.main.removeCallbacks(remoteSubmixSnapshot)
+            Shizu.main.postDelayed(remoteSubmixSnapshot, SETTLE_MS)
+        }
         apply()
     }
 
     private fun apply() {
-        val wanted = selectedAddress(this)
-        val connected = audio.earphones()
-        when (nextStep(running, Shizu.ready(), wanted, connected)) {
+        val choice = selected(this)
+        val outputs = audio.earphones()
+        when (nextStep(running, Shizu.ready(), choice, outputs, a2dp.connected())) {
             Step.OFF -> Unit
             Step.NEED_SHIZUKU -> {
                 routed = null
                 publish("Not routing: ${Shizu.describe()}")
             }
             Step.NEED_DEVICE -> {
-                val lost = routed != null
+                if (choice != null && !a2dp.ready) {
+                    publish("Waiting for Bluetooth…")
+                    return
+                }
+                val lost = onEarphone
                 if (lost) {
                     // Android would move the music to the phone speaker; pause it instead.
+                    onEarphone = false
                     pauseMedia()
-                    log("earphone lost, paused media and stopped routing")
+                    log("earphone disconnected, paused media")
+                }
+                if (routed != null) {
                     unroute()
                     takeSnapshot("lost")
                 }
                 publish(
                     when {
-                        wanted == null -> "Not routing. Pick your earphone first."
-                        lost -> "Earphone gone. Routing stopped, media paused. $EARPHONE_HINT"
-                        else -> "Not routing. $EARPHONE_HINT"
+                        choice == null -> "Not routing. Pick your earphone first."
+                        lost -> "Earphone disconnected. Routing stopped, media paused."
+                        else -> "Not routing. ${choice.name} is not connected."
                     },
                 )
             }
+            Step.ACTIVATE -> {
+                // A device switch, not a disconnect: no pause.
+                if (routed != null) {
+                    log("earphone no longer the active output, policy removed")
+                    unroute()
+                    // Not at once: a disconnect can look like a switch for a moment, and must still pause.
+                    Shizu.main.postDelayed(forgetEarphone, SETTLE_MS)
+                }
+                if (gaveUp) return
+                if (shouldTake(userAsked, outputs)) {
+                    publish("Switching Bluetooth audio to ${choice!!.name}…")
+                    Shizu.main.removeCallbacks(activation)
+                    Shizu.main.postDelayed(activation, DEBOUNCE_MS)
+                } else {
+                    publish(
+                        "${choice!!.name} is connected but not active, and no other Bluetooth device holds the " +
+                            "audio (phone speaker?), so it is left alone. Toggle off and on to take it.",
+                    )
+                }
+            }
             Step.ROUTE -> {
-                val target = connected.first { it.address == wanted }
-                if (routed == target) return
-                routed = target
-                publish("Connecting to ${target.name}…")
-                Shizu.withRouter(this) { router -> register(router, target) }
+                userAsked = false
+                Shizu.main.removeCallbacks(forgetEarphone)
+                if (routed == choice) return
+                routed = choice
+                publish("Connecting to ${choice!!.name}…")
+                Shizu.withRouter(this) { router -> register(router, choice) }
+            }
+        }
+    }
+
+    private fun activate() {
+        val choice = selected(this) ?: return
+        val outputs = audio.earphones()
+        if (activating || gaveUp || nextStep(running, Shizu.ready(), choice, outputs, a2dp.connected()) != Step.ACTIVATE ||
+            !shouldTake(userAsked, outputs)
+        ) {
+            return
+        }
+        if (!budget.tryAcquire(SystemClock.elapsedRealtime())) {
+            gaveUp = true
+            log("gave up: 5 activations in 60 s")
+            publish("Gave up after 5 tries in 60 s to take Bluetooth audio. Toggle off and on to try again.")
+            return
+        }
+        activating = true
+        log("activation requested for ${choice.redacted()}")
+        Shizu.withRouter(this) { router ->
+            Shizu.io.execute {
+                val before = runCatching { router.bluetoothState() }.getOrElse { it.toString() }
+                val error = runCatching { router.activate(choice.address) }.getOrElse { it.toString() }
+                Shizu.main.post {
+                    activating = false
+                    log("before activation: $before")
+                    log(if (error.isEmpty()) "activation accepted" else "activation failed: $error")
+                    // The output normally appears well before this; if not, apply() tries again.
+                    Shizu.main.removeCallbacks(recheck)
+                    if (running) Shizu.main.postDelayed(recheck, RECHECK_MS)
+                }
             }
         }
     }
@@ -135,10 +259,13 @@ class RoutingService : Service() {
             if (routed != target) return@execute
             val error = runCatching { router.start(target.type, target.address, target.name, Shizu.owner) }
                 .getOrElse { it.toString() }
+            val state = runCatching { router.bluetoothState() }.getOrElse { it.toString() }
             Shizu.main.post {
                 if (routed != target) return@post
                 if (error.isEmpty()) {
-                    log("policy registered for type=${target.type} ${target.name}")
+                    onEarphone = true
+                    log("policy registered for ${target.redacted()}")
+                    log(state)
                     takeSnapshot("registered")
                 } else {
                     routed = null
@@ -153,14 +280,15 @@ class RoutingService : Service() {
         val target = routed
         Shizu.snapshot(this, reason) { text ->
             if (target == null || routed != target) return@snapshot
-            val ahead = mixesAheadOfOurs(parseMixes(text), target.address)
-            log("snapshot $reason: mixes=${parseMixes(text).size} aheadOfOurs=$ahead")
+            val mixes = parseMixes(text)
+            val ahead = mixesAheadOfOurs(mixes, target.address)
+            log("snapshot $reason: mixes=${mixes.size} aheadOfOurs=$ahead, ${mediaBinding(text, target.address)}")
             publish(
                 when (ahead) {
                     null -> "Policy sent, but our mix is NOT in the audio policy dump. See diagnostics."
                     0 -> "Routing to ${target.name}"
-                    else -> "Registered for ${target.name}, but $ahead other mix(es) come first and may take " +
-                        "the audio. Disconnect Android Auto, toggle off and on, reconnect."
+                    else -> "Registered AFTER $ahead other mix(es), probably Android Auto's, so sound may go to " +
+                        "the car. Fix: disconnect Android Auto and reconnect it, leaving this on."
                 },
             )
         }
@@ -209,8 +337,13 @@ class RoutingService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "stop"
         private const val SNAPSHOT_MS = 60_000L
-        private const val EARPHONE_HINT = "Waiting for the earphone. If it is connected, pick it in the " +
-            "system media output switcher: only one classic Bluetooth audio device is active at a time."
+        private const val SETTLE_MS = 4_000L
+        private const val DEBOUNCE_MS = 300L
+        private const val RECHECK_MS = 3_000L
+
+        // Hidden constants of BluetoothA2dp and BluetoothHeadset.
+        private const val ACTION_A2DP_ACTIVE = "android.bluetooth.a2dp.profile.action.ACTIVE_DEVICE_CHANGED"
+        private const val ACTION_HFP_ACTIVE = "android.bluetooth.headset.profile.action.ACTIVE_DEVICE_CHANGED"
 
         var running = false
             private set
@@ -219,7 +352,17 @@ class RoutingService : Service() {
         var listener: (() -> Unit)? = null
 
         private fun prefs(context: Context) = context.getSharedPreferences("routing", MODE_PRIVATE)
-        fun selectedAddress(context: Context): String? = prefs(context).getString("address", null)
-        fun select(context: Context, address: String) = prefs(context).edit().putString("address", address).apply()
+
+        /** The device the user picked. Only [select] ever changes it. */
+        fun selected(context: Context): Output? = prefs(context).run {
+            val address = getString("device_address", null) ?: return null
+            Output(getInt("device_type", TYPE_A2DP), address, getString("device_name", null).orEmpty())
+        }
+
+        fun select(context: Context, output: Output) = prefs(context).edit()
+            .putString("device_address", output.address)
+            .putInt("device_type", output.type)
+            .putString("device_name", output.name)
+            .apply()
     }
 }

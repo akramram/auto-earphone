@@ -3,19 +3,68 @@ package com.kurulabs.autoearphone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LogicTest {
-    private val buds = Output(8, "AA:BB", "Buds")
+    // What the app holds: the whole address from BluetoothDevice, an anonymized one from AudioDeviceInfo.
+    private val choice = Output(8, "AA:BB:CC:DD:12:34", "Earbuds")
+    private val activeEarphone = Output(8, "XX:XX:XX:XX:12:34", "Earbuds")
+    private val activeCar = Output(8, "XX:XX:XX:XX:56:78", "Car")
+
+    private fun step(outputs: List<Output>, connected: List<Output> = listOf(choice), picked: Output? = choice) =
+        nextStep(true, true, picked, outputs, connected)
 
     @Test
-    fun stepFollowsSwitchThenShizukuThenDevice() {
-        assertEquals(Step.OFF, nextStep(false, true, "AA:BB", listOf(buds)))
-        assertEquals(Step.NEED_SHIZUKU, nextStep(true, false, "AA:BB", listOf(buds)))
-        assertEquals(Step.NEED_DEVICE, nextStep(true, true, "AA:BB", emptyList()))
-        assertEquals(Step.NEED_DEVICE, nextStep(true, true, "CC:DD", listOf(buds)))
-        assertEquals(Step.NEED_DEVICE, nextStep(true, true, null, listOf(buds)))
-        assertEquals(Step.ROUTE, nextStep(true, true, "AA:BB", listOf(buds)))
+    fun switchAndShizukuComeFirst() {
+        assertEquals(Step.OFF, nextStep(false, true, choice, listOf(activeEarphone), listOf(choice)))
+        assertEquals(Step.NEED_SHIZUKU, nextStep(true, false, choice, listOf(activeEarphone), listOf(choice)))
+    }
+
+    @Test
+    fun routesOnlyTheChosenDevice() {
+        assertEquals(Step.ROUTE, step(listOf(activeEarphone)))
+        assertEquals(Step.NEED_DEVICE, step(listOf(activeCar), picked = null))
+        assertEquals(Step.NEED_DEVICE, step(listOf(activeCar), connected = emptyList()))
+    }
+
+    @Test
+    fun connectedButInactiveEarphoneNeedsActivation() {
+        assertEquals(Step.ACTIVATE, step(listOf(activeCar)))
+        assertEquals(Step.ACTIVATE, step(emptyList()))
+    }
+
+    @Test
+    fun takesFromAnotherDeviceButNotFromThePhoneSpeaker() {
+        assertTrue(shouldTake(userAsked = false, listOf(activeCar)))
+        assertFalse(shouldTake(userAsked = false, emptyList()))
+        assertTrue(shouldTake(userAsked = true, emptyList()))
+    }
+
+    @Test
+    fun budgetAllowsFivePerMinute() {
+        val budget = Budget()
+        repeat(5) { assertTrue(budget.tryAcquire(it * 1000L)) }
+        assertFalse(budget.tryAcquire(59_999))
+        assertTrue(budget.tryAcquire(60_000))
+        assertFalse(budget.tryAcquire(60_001))
+        budget.reset()
+        assertTrue(budget.tryAcquire(60_002))
+    }
+
+    private fun client(usage: String, mix: String) = """
+        1. Port ID: 15; Session ID: 73; uid 10001; State: Active
+             Attributes: { Content type: AUDIO_CONTENT_TYPE_MUSIC Usage: $usage Source: AUDIO_SOURCE_DEFAULT }
+             DAP Primary Mix: $mix
+    """
+
+    @Test
+    fun saysWhereMediaTracksAreBound() {
+        val dump = mix(1, "MIX_ROUTE_FLAG_RENDER", choice.address) +
+            client("AUDIO_USAGE_MEDIA", "0xb400") + client("AUDIO_USAGE_MEDIA", "0x0") +
+            client("AUDIO_USAGE_ASSISTANCE_SONIFICATION", "0xb400")
+        assertEquals("media tracks: 1 on our mix, 1 elsewhere", mediaBinding(dump, choice.address))
+        assertEquals("media tracks: 0 on our mix, 0 elsewhere", mediaBinding("nothing", choice.address))
     }
 
     @Test

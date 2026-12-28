@@ -25,6 +25,8 @@ class MainActivity : Activity() {
     private lateinit var shizukuText: TextView
     private lateinit var grant: Button
     private lateinit var devicesGroup: RadioGroup
+    private lateinit var chosenText: TextView
+    private var a2dp: A2dp? = null
     private lateinit var toggle: Switch
     private lateinit var statusText: TextView
 
@@ -54,6 +56,7 @@ class MainActivity : Activity() {
         Shizuku.addRequestPermissionResultListener(permissionResult)
         audio.registerAudioDeviceCallback(devices, Shizu.main)
         RoutingService.listener = ::render
+        a2dp = A2dp(this, ::listDevices)
         listDevices()
     }
 
@@ -63,6 +66,8 @@ class MainActivity : Activity() {
         Shizuku.removeRequestPermissionResultListener(permissionResult)
         audio.unregisterAudioDeviceCallback(devices)
         RoutingService.listener = null
+        a2dp?.close()
+        a2dp = null
         super.onStop()
     }
 
@@ -77,6 +82,7 @@ class MainActivity : Activity() {
             setText(R.string.grant_shizuku)
             setOnClickListener { Shizuku.requestPermission(1) }
         }
+        chosenText = TextView(this).apply { textSize = 18f }
         devicesGroup = RadioGroup(this)
         toggle = Switch(this).apply {
             setText(R.string.route_switch)
@@ -91,7 +97,7 @@ class MainActivity : Activity() {
             addView(TextView(context).apply { setText(R.string.calls_note) })
             addView(shizukuText.apply { setPadding(0, pad, 0, 0) })
             addView(grant)
-            addView(TextView(context).apply { setText(R.string.earphone); setPadding(0, pad, 0, 0) })
+            addView(chosenText.apply { setPadding(0, pad, 0, 0) })
             addView(devicesGroup)
             addView(toggle)
             addView(statusText)
@@ -116,25 +122,40 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Connected A2DP devices (active or not), then other Bluetooth outputs. */
     private fun listDevices() {
-        val connected = audio.earphones()
-        // Never preselected: a Bluetooth output can just as well be the car.
-        val selected = RoutingService.selectedAddress(this)
+        val outputs = audio.earphones()
+        val connected = a2dp?.connected().orEmpty()
+        // Never preselected: a Bluetooth device can just as well be the car.
+        val choice = RoutingService.selected(this)
+        // Classic outputs are already listed from the profile, with their whole address.
+        val entries = connected + outputs.filter { it.type != TYPE_A2DP }
         devicesGroup.removeAllViews()
-        for (output in connected) {
+        for (entry in entries) {
+            val active = matchOutputs(entry, outputs).isNotEmpty()
             devicesGroup.addView(RadioButton(this).apply {
                 id = View.generateViewId()
-                text = "${output.name} (${output.address})"
-                isChecked = output.address == selected
+                text = getString(
+                    if (active) R.string.device_active else R.string.device_inactive,
+                    entry.name,
+                    entry.address.takeLast(5),
+                )
+                isChecked = entry.address == choice?.address
                 setOnClickListener {
-                    RoutingService.select(context, output.address)
+                    RoutingService.select(context, entry)
+                    listDevices()
                     if (RoutingService.running) setRouting(true) // re-apply to the new choice
                 }
             })
         }
-        if (connected.none { it.address == selected }) {
+        chosenText.text = if (choice == null) {
+            getString(R.string.earphone_none)
+        } else {
+            getString(R.string.earphone_chosen, choice.name, choice.address.takeLast(5))
+        }
+        if (entries.none { it.address == choice?.address }) {
             devicesGroup.addView(TextView(this).apply {
-                setText(if (connected.isEmpty()) R.string.no_earphone else R.string.earphone_missing)
+                setText(if (entries.isEmpty()) R.string.no_earphone else R.string.earphone_missing)
             })
         }
         render()

@@ -4,8 +4,11 @@
     <string name="diagnostics">Diagnostics</string>
     <string name="calls_note">Sends media, navigation, assistant and notification sound to your Bluetooth earphone. Phone calls are NOT handled. Turn this on before Android Auto connects.</string>
     <string name="route_switch">Route audio to earphone</string>
-    <string name="earphone">Earphone</string>
-    <string name="no_earphone">No Bluetooth output connected</string>
+    <string name="earphone_chosen">Earphone: %1$s …%2$s</string>
+    <string name="earphone_none">Earphone: none chosen</string>
+    <string name="device_active">%1$s …%2$s (active)</string>
+    <string name="device_inactive">%1$s …%2$s</string>
+    <string name="no_earphone">No Bluetooth audio device connected</string>
     <string name="earphone_missing">Your earphone is not chosen or not connected.</string>
     <string name="grant_shizuku">Grant Shizuku permission</string>
     <string name="stop">Stop</string>

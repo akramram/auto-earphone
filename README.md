@@ -25,10 +25,22 @@ earphone as device. The audio server then plays matching tracks straight to the 
 captured or replayed.
 
 `RoutingService` (foreground, with a Stop action) registers when the switch is on, Shizuku is ready and the
-earphone is present. When the earphone disappears it pauses media, unregisters, says so, and registers
-again when the earphone returns.
+chosen earphone is the active output. The policy is removed when you switch off, and also when the app or
+the router process dies.
 
-The policy is removed when you switch off, and also when the app or the router process dies.
+**Choosing and activating.** The app lists every *connected* A2DP device (profile proxy), active or not. Only
+the device you pick is ever a target; it is remembered by address and never changed by the app. When it is
+connected but not active, the router calls `BluetoothA2dp.setActiveDevice` (A2DP only), waits for the output
+and registers. It does this when you switch on or pick a device, and again when another A2DP device (the
+car) takes the audio: at most 5 times in 60 s, then it stops and says so. If no A2DP device holds the audio
+(phone speaker chosen), it is left alone. A switch between devices does not pause media; a disconnect of the
+earphone does.
+
+**Side effect on calls.** The app never sets the call (HFP) device. Android does: when the A2DP active
+device changes, `ActiveDeviceManager.handleA2dpActiveDeviceChanged` also makes it the HFP active device if
+it has HFP connected and allowed. So after an activation, **calls will probably use the earphone, not the
+car**. This happens with either activation API. Turning off **Media audio** for the car avoids it, because
+then the app has nothing to take back. The log records both active devices.
 
 **Why not capture and replay:** the render flag can target a Bluetooth device (source below), so the
 loopback fallback would only add latency and a second copy of the audio path.
@@ -52,6 +64,11 @@ file you pick. There is no `INTERNET` permission.
 
 The phone's build may differ.
 
+- `A2dpServiceBinder.setActiveDevice`: needs system or active user and `BLUETOOTH_CONNECT` (checked against
+  the `AttributionSource`, so the router identifies as `com.android.shell`).
+  `AdapterServiceBinder.setActiveDevice` (`BluetoothAdapter`) also needs `MODIFY_PHONE_STATE` and
+  `BLUETOOTH_PRIVILEGED`; the narrower A2DP call is used.
+- `ActiveDeviceManager.java`: an A2DP active change also sets HFP (above).
 - `AudioPolicyMix.cpp` `getOutputForAttr`: the first matching non-loopback-render mix in the list wins. An
   app's explicit preferred device beats a mix unless the mix disallows it.
 - `AudioPolicyManager.cpp` `registerPolicyMixes`: a `RENDER` mix needs a known device with an output; there
@@ -60,8 +77,6 @@ The phone's build may differ.
 - `AudioDeviceInventory.java` `makeA2dpDeviceAvailable`: audio policy holds one A2DP address at a time.
 - `packages/Shell/AndroidManifest.xml` requests `MODIFY_AUDIO_ROUTING`, `MANAGE_AUDIO_POLICY`,
   `CAPTURE_AUDIO_OUTPUT`.
-- `A2dpServiceBinder.java`: `setActiveDevice` requires the caller to be system or the active user and to
-  hold `BLUETOOTH_CONNECT`, so the shell could probably switch the active earphone. **Not implemented.**
 
 ### Run on the owner's Pixel 6 Pro
 
@@ -69,9 +84,20 @@ The phone's build may differ.
   `device type=8 is not connected`.
 - Cause: the app process sees Bluetooth addresses anonymized (only the last two octets readable), while
   `dumpsys media.audio_policy` shows them whole. The router compared the two exactly.
-- Fix, **not yet rerun on the phone**: the router also matches an anonymized address by its last two octets
-  plus type and product name, and refuses when more than one output matches (`matchOutputs` in `Logic.kt`).
-  That the shell's `getDevices` returns the whole address is inferred from the failure and the dump.
+- Fixed by also matching an anonymized address on its last two octets plus type and name, refusing when
+  more than one output matches.
+
+### In the car (wireless Android Auto, a car called "the car" here), with the build before activation
+
+- Shizuku kept running through the Android Auto connection.
+- 11:35:51 the car connected and became the active A2DP device; the earphone left audio policy. 11:36:16
+  Android Auto registered two loop-back mixes, about 25 s later.
+- With Android Auto connected, our render mix was Mix 1 and Android Auto's were 2 and 3; a media client and a
+  sonification client were bound to ours. **A mix registered first does win.**
+- The mix targeted the car, because only active outputs were listed. Sound came from the car.
+- A `setActiveDevice(<earphone>)` from outside the app, with the car connected, moved A2DP to the earphone
+  within about 0.6 s. The phone allows 5 connected A2DP devices.
+- The car's device class is `0x200424`, not car audio, so class cannot identify a car.
 
 ### Run on an API 35 emulator with Shizuku 13.6.0, target = built-in speaker
 
@@ -80,6 +106,8 @@ The phone's build may differ.
 - The mix is gone after: switch off, notification Stop, force-stop, `kill -9` of the app, of the router
   process, and of the Shizuku server.
 - Snapshot and export.
+- The router, as the shell, builds its own `BluetoothAdapter`, connects the A2DP proxy and reads the active
+  devices. No Bluetooth audio device exists there, so **activation itself was never executed**.
 
 The emulator offers its speaker (`Devices.kt`, `Build.HARDWARE == "ranchu"`) because it has no Bluetooth.
 
@@ -91,25 +119,23 @@ The emulator offers its speaker (`Devices.kt`, `Build.HARDWARE == "ranchu"`) bec
   policy with two player mixes, and media was routed to a `remote_submix`.
 - The car's Bluetooth used both HFP and A2DP, so an A2DP output can be the car.
 
-### Not verified (hypotheses)
+### Not verified
 
-- That sound actually comes out of the earphone. The emulator proves registration, not audible routing.
-- That a mix registered first wins over Android Auto's mixes. This follows from the source order rule.
+- That sound comes out of the earphone.
+- Activation from the shell on this phone, the take-back when the car reclaims A2DP, and whether it lands
+  before Android Auto registers.
+- What the car and Android Auto do when the earphone takes A2DP (and probably HFP).
 - That navigation guidance and assistant sound under Android Auto use the routed usages.
-- That Shizuku survives the car connection. One project reports non-root Shizuku stopping when the phone
-  connects to the car; AudioPipe reports it keeps working when wireless Android Auto takes over Wi-Fi.
-- That Android Auto leaves the earphone connected.
-- Earphone loss and return: the pause, unregister and re-register path has only its state logic unit
-  tested; no device could be removed on the emulator.
-- LE Audio and hearing aids.
+- That a real disconnect pauses media, including while another device takes over.
+- What the output switcher's "phone speaker" does; if it leaves the earphone as the A2DP active device, the
+  mix keeps sending audio to the earphone.
+- LE Audio and hearing aids (listed, never activated by the app).
 
 ## Limits and risks
 
-- **Order matters.** Turn routing on *before* Android Auto connects. Registering later (including after an
-  earphone reconnect) puts our mix behind Android Auto's. The status line then says other mixes come first.
-  Recover: disconnect Android Auto, switch off and on, reconnect.
-- **Car takes A2DP.** If the car becomes the active Bluetooth audio device, the earphone leaves audio
-  policy and routing stops. Try turning off **Media audio** for the car in Bluetooth settings (calls stay).
+- **Order matters.** A mix registered after Android Auto's loses. The status line then says so; disconnect
+  and reconnect Android Auto with routing left on.
+- **Calls** probably follow the earphone after an activation (above).
 - **Compressed offload may bypass the mix.** Source: `mixMatch` requires a direct or offload track to have
   the mix's exact format (PCM 16-bit) for a non-loopback mix. If YT Music uses offload (often screen off),
   its audio may skip our mix. Check this in the car with the screen off.
@@ -123,23 +149,37 @@ it through wireless debugging. Allow Nearby devices, notifications and the Shizu
 
 ### At home, phone only
 
-1. Connect the earphone, pick it by the **last two octets of its address** in the app, switch on. Expect "Routing to …".
-2. Diagnostics: uid 2000, permissions `GRANTED`, one `MIX_ROUTE_FLAG_RENDER` mix with the earphone address.
-3. Prove routing: plug in a USB-C headset (it becomes the default output). Play YT Music: it must stay in
-   the earphone. Switch off: it moves to the USB headset. Repeat on, with the screen off for a few minutes.
-4. Same with a Maps navigation prompt, a notification and the assistant. Make a call: unchanged behavior.
-5. Put the earphone in its case while playing: media pauses, nothing from the speaker, status says it is
-   gone. Take it out: routing returns.
-6. Notification **Stop**, then force-stop the app while routing: normal audio both times.
-7. Turn Wi-Fi off and on while routing: note whether Shizuku and routing survive. Export the log.
+1. Connect the earphone. It appears in the list even if something else is active. Pick it, switch on, expect
+   "Routing to …".
+2. Connect a second A2DP device (a speaker) so that it takes the audio: within seconds it should return to
+   the earphone. Export the log and check `activation accepted`, `A2DP active device` and `HFP` lines.
+3. Choose the phone speaker in the media output switcher: note whether sound stays on the speaker.
+4. Play YT Music, screen off for a few minutes; trigger a Maps prompt, a notification, the assistant.
+5. Put the earphone in its case while playing: media pauses, nothing from the speaker. Take it out: routing
+   returns.
+6. Notification **Stop**, then force-stop while routing: normal audio both times.
 
-### In the car (only after the home steps pass; set up while parked)
+### In the car (set up while parked)
 
-1. Start Shizuku, turn off **Media audio** for the car, connect the earphone, switch on.
-2. Start the car and let wireless Android Auto connect. Check the earphone is still connected.
-3. Play YT Music, start navigation, trigger the assistant, receive a notification. Note where each plays:
-   earphone, car, or both.
-4. Screen off for five minutes, then check the music is still in the earphone.
-5. In the app: is Shizuku still ready, and does the status report mixes ahead of ours?
-6. Take the earphone out of range or into its case: media pauses, and note what the car does.
-7. Disconnect, switch off, **Export log** before anything else.
+Run A first. Run B only if calls must stay on the car or A does not hold.
+
+**A: the app takes the audio back.**
+1. Start Shizuku, connect the earphone, pick it, switch on. Start the car.
+2. Within about 25 s the log should show the car taking A2DP, `activation requested`, `activation accepted`
+   and `policy registered`, all before Android Auto's remote-submix lines.
+3. Status must be "Routing to <earphone name>", and the snapshot line `media tracks: N on our mix, 0 elsewhere`.
+4. Play music, navigate, use the assistant; note where each plays. Screen off for five minutes.
+5. If the status says registered after other mixes: reconnect Android Auto and check again.
+6. Make one test call while parked: note where ringing and voice go.
+7. Earphone into the case: media pauses. Switch off, **Export log**.
+
+**B: the car never gets media audio.** Turn off **Media audio** for the car in Bluetooth settings and repeat
+steps 1 to 7. Note whether Android Auto still works, and where calls go.
+
+## Considered, not implemented: blocking the car's A2DP from the app
+
+`BluetoothA2dp.setConnectionPolicy(car, CONNECTION_POLICY_FORBIDDEN)` needs `BLUETOOTH_CONNECT` and
+`BLUETOOTH_PRIVILEGED`, which the shell holds, so it would probably work and would end the fight for good.
+But it is a persistent Bluetooth setting: if the app dies or is uninstalled, the car stays without media
+audio. It also needs a second "which one is the car" choice. The **Media audio** toggle does the same thing,
+visibly and reversibly, so use that.
