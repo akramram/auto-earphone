@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoEarphone: Android Auto wireless, suaranya ke earphone</title>
+<meta name="description" content="App Android buat ngalihin suara musik dan navigasi Android Auto wireless ke earphone Bluetooth. Nggak perlu root, tapi butuh Shizuku.">
+<meta name="theme-color" content="#4F46E5">
+<link rel="canonical" href="https://autoearphone.kurulabs.web.id/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="id_ID">
+<meta property="og:url" content="https://autoearphone.kurulabs.web.id/">
+<meta property="og:title" content="Android Auto wireless, tapi mau pakai earphone?">
+<meta property="og:description" content="Cukup satu tombol buat nyala-mati. Nggak perlu root, tapi butuh Shizuku.">
+<meta property="og:image" content="https://autoearphone.kurulabs.web.id/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#isi">Langsung ke isi</a>
+<header class="wrap top">
+  <span class="brand"><img src="/img/favicon.svg" alt="" width="28" height="28">AutoEarphone</span>
+  <nav aria-label="Menu"><a href="#pasang">Cara pakai</a><a href="#tanya">Tanya jawab</a></nav>
+</header>
+
+<main id="isi">
+<section class="wrap hero">
+  <div>
+    <h1>Android Auto wireless, tapi mau pakai earphone?</h1>
+    <p class="lead">AutoEarphone mindahin suara yang harusnya keluar di speaker mobil (musik, navigasi, asisten, notifikasi) ke earphone Bluetooth kamu. Cukup satu tombol buat nyala-mati.</p>
+    <a class="btn" href="/download/autoearphone-0.1.apk" download>Download APK</a>
+    <p class="meta">Versi 0.1 · 22,7 MB · gratis, open source</p>
+    <p class="note"><strong>Nggak perlu root, tapi butuh <a href="https://shizuku.rikka.app/">Shizuku</a>.</strong> Baru dites di Pixel 6 Pro dengan Android 17.</p>
+  </div>
+  <img class="shot" src="/img/nyala.webp" width="720" height="1560" alt="Layar AutoEarphone waktu nyala: tombol hijau dan tulisan Suara ke Earbuds Aku">
+</section>
+
+<section class="wrap">
+  <h2>Apa yang dilakukan app ini</h2>
+  <ul class="cards">
+    <li><h3>Suara pindah ke earphone</h3><p>Musik dan navigasi udah dicoba di mobil dan keluar di earphone. Suara asisten dan notifikasi juga diarahkan ke situ.</p></li>
+    <li><h3>Ambil lagi dari mobil</h3><p>Kalau mobil merebut suara pas tersambung, app ini ngambil balik ke earphone yang kamu pilih.</p></li>
+    <li><h3>Kasih tahu kalau ada yang kurang</h3><p>Ada daftar kesiapan: Shizuku, Bluetooth, izin, earphone. Kalau ada yang belum beres, kelihatan di situ.</p></li>
+    <li><h3>Datamu tetap di HP</h3><p>App ini nggak punya izin internet. Log cuma keluar kalau kamu sendiri yang ekspor.</p></li>
+  </ul>
+</section>
+
+<section class="wrap warn" aria-labelledby="penting">
+  <h2 id="penting">Baca ini dulu sebelum pakai</h2>
+  <ul>
+    <li><strong>Suara navigasi dan telepon juga pindah ke earphone.</strong> Jadi penumpang nggak dengar arahan jalan, dan telepon kemungkinan besar nggak lewat speaker mobil.</li>
+    <li><strong>Perjalanan jauh dan telepon belum dites.</strong> Layar mati lama dan earphone putus di tengah jalan juga belum.</li>
+    <li><strong>Patuhi aturan lalu lintas di tempat kamu.</strong> Atur semuanya pas mobil masih parkir, dan jaga biar suara sekitar tetap kedengaran.</li>
+  </ul>
+</section>
+
+<section class="wrap" id="pasang">
+  <h2>Cara pasang dan pakai</h2>
+  <ol class="steps">
+    <li>
+      <h3>Pasang Shizuku</h3>
+      <p>Ambil dari <a href="https://shizuku.rikka.app/download/">situs resmi Shizuku</a>. Ini yang ngasih AutoEarphone akses buat mindahin suara tanpa root.</p>
+    </li>
+    <li>
+      <h3>Jalankan Shizuku lewat debug nirkabel</h3>
+      <p>Aktifkan Opsi developer (ketuk <em>Nomor build</em> 7 kali), nyalakan <em>Debug nirkabel</em> sambil tersambung Wi-Fi, lalu mulai Shizuku. Detailnya ada di <a href="https://shizuku.rikka.app/guide/setup/">panduan Shizuku</a>. Habis HP di-restart, Shizuku perlu dimulai lagi.</p>
+      <img class="shot small" src="/img/shizuku.webp" width="720" height="1560" loading="lazy" alt="Layar AutoEarphone bilang Shizuku belum berjalan, dengan tombol Buka Shizuku">
+    </li>
+    <li>
+      <h3>Download dan pasang AutoEarphone</h3>
+      <p>Buka <a href="#unduh">file APK-nya</a>. Kalau HP minta izin buat pasang app dari browser, izinkan.</p>
+    </li>
+    <li>
+      <h3>Buka app dan kasih izin</h3>
+      <p>Izinkan <em>Perangkat di sekitar</em>, notifikasi, dan permintaan dari Shizuku.</p>
+    </li>
+    <li>
+      <h3>Sambungkan dan pilih earphone</h3>
+      <p>Pilih earphone kamu di daftar. Jangan pilih mobil.</p>
+      <img class="shot small" src="/img/pilih.webp" width="720" height="1560" loading="lazy" alt="Daftar perangkat: Earbuds Aku dipilih, Mobil Saya ditandai mungkin mobil, dan catatan soal telepon">
+    </li>
+    <li class="key">
+      <h3>Nyalakan SEBELUM Android Auto tersambung</h3>
+      <p>Urutannya penting. Nyalakan dulu di app, baru nyalakan mobil. Kalau app bilang <em>Sambungkan ulang Android Auto</em>, putuskan mobil di Bluetooth lalu sambungkan lagi, sakelarnya biarkan nyala.</p>
+      <img class="shot small" src="/img/siap.webp" width="720" height="1560" loading="lazy" alt="Layar AutoEarphone masih mati: Siap dinyalakan, nyalakan sebelum Android Auto tersambung">
+    </li>
+    <li>
+      <h3>Selesai? Matikan</h3>
+      <p>Pakai tombol di app, tombol <em>Matikan</em> di notifikasi, atau tile <em>Earphone</em> di Quick Settings (tambahkan dulu tile-nya).</p>
+    </li>
+  </ol>
+</section>
+
+<section class="wrap">
+  <h2>Syarat dan batasan</h2>
+  <div class="two">
+    <div>
+      <h3>Yang kamu butuhin</h3>
+      <ul>
+        <li>HP Android 12 ke atas (yang dites cuma Pixel 6 Pro, Android 17)</li>
+        <li>Shizuku yang lagi berjalan</li>
+        <li>Earphone Bluetooth</li>
+        <li>Mobil dengan Android Auto wireless</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Yang perlu kamu tahu</h3>
+      <ul>
+        <li>Masih prototipe. Di HP atau mobil lain bisa aja nggak jalan.</li>
+        <li>Kalau mobil terus-terusan ngambil suara, app berhenti nyoba setelah 5 kali dalam semenit dan bilang ke kamu.</li>
+        <li>App yang milih perangkat audionya sendiri nggak ikut dipindah.</li>
+        <li>Kalau app dimatikan sistem, sakelarnya jadi mati dan nggak nyala sendiri.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="tanya">
+  <h2>Tanya jawab</h2>
+  <details><summary>Harus root?</summary><p>Nggak. Tapi butuh Shizuku.</p></details>
+  <details><summary>Kenapa Shizuku harus dinyalain lagi?</summary><p>Karena tanpa root, Shizuku berhenti waktu HP di-restart. Mulai lagi lewat debug nirkabel.</p></details>
+  <details><summary>Teleponnya bisa tetap di mobil?</summary><p>Coba matikan <em>Audio media</em> buat mobil di pengaturan Bluetooth, jadi app nggak perlu ngambil suara dari mobil. Cara ini belum dites.</p></details>
+  <details><summary>Kalau earphone putus di jalan?</summary><p>Rancangannya, media dijeda dan suara balik sendiri pas earphone tersambung lagi. Kejadian ini belum dites di mobil.</p></details>
+  <details><summary>Suaranya masih keluar di mobil?</summary><p>Biarkan sakelar nyala, putuskan mobil di Bluetooth, lalu sambungkan lagi.</p></details>
+  <details><summary>Ini app resmi dari Google?</summary><p>Bukan. AutoEarphone proyek pribadi, nggak ada hubungan dengan Google.</p></details>
+  <details><summary>Kodenya bisa dilihat?</summary><p>Bisa, di <a href="https://github.com/akramram/auto-earphone">GitHub</a> dengan lisensi MIT.</p></details>
+</section>
+
+<section class="wrap get" id="unduh">
+  <h2>Download</h2>
+  <a class="btn" href="/download/autoearphone-0.1.apk" download>Download APK</a>
+  <p class="meta">autoearphone-0.1.apk · 22,7 MB</p>
+  <p class="meta">SHA-256<br><code>9dd89bfec4b596d64eb007bb5b625f85bed07b77c628301436ca1676e62b70aa</code></p>
+</section>
+</main>
+
+<footer class="wrap">
+  <p><a href="https://github.com/akramram/auto-earphone">Kode sumber di GitHub</a> · Lisensi MIT</p>
+  <p>Nggak berafiliasi dengan Google. Android, Android Auto, dan Pixel adalah merek dagang Google LLC.</p>
+</footer>
+</body>
+</html>

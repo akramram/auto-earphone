@@ -1,7 +1,17 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose)
 }
+
+// Release signing is read from a file outside the repo; without it the release APK stays unsigned.
+// Keys: storeFile, storePassword, keyAlias, keyPassword.
+val signingFile = file(
+    providers.gradleProperty("autoearphone.signing").orNull
+        ?: "${System.getProperty("user.home")}/keystores/autoearphone/keystore.properties",
+)
+val signing = signingFile.takeIf { it.isFile }?.let { f -> Properties().apply { f.inputStream().use(::load) } }
 
 android {
     namespace = "com.kurulabs.autoearphone"
@@ -17,6 +27,18 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1"
+    }
+
+    if (signing != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
     }
 
     buildFeatures {
