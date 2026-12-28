@@ -1,5 +1,7 @@
 # AutoEarphone (prototype)
 
+**Download:** [autoearphone.kurulabs.web.id](https://autoearphone.kurulabs.web.id) or the [Releases page](https://github.com/akramram/auto-earphone/releases).
+
 Sends what wireless Android Auto would play in the car (media, navigation guidance, assistant and
 notification sounds) to a Bluetooth earphone instead. Personal app for a Pixel 6 Pro, not rooted,
 using [Shizuku](https://github.com/RikkaApps/Shizuku) for shell-uid privileges.
